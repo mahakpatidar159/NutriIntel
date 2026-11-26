@@ -27,7 +27,7 @@ COLORS = {
     "danger": "#D64545",
     "warning": "#E0A100",
     "success": "#1E9E6B",
-    "muted": "#6B7A8D",
+    "muted": "#5A6A7D",
     "border_light": "#DDE7E6",
     "border_dark": "#233240",
 }
@@ -55,7 +55,7 @@ STATUS_COLORS = {
     "normal": COLORS["success"],
     "borderline": COLORS["warning"],
     "low": COLORS["danger"],
-    "severely_low": "#8B1E1E",
+    "severely_low": "#A32020",
     "high": COLORS["danger"],
 }
 

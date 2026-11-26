@@ -18,7 +18,7 @@ def render_sidebar():
                 st.markdown('<span class="nutri-pill">ADMIN</span>', unsafe_allow_html=True)
             st.divider()
 
-        st.toggle("🌙 Dark mode", key="dark_mode")
+        st.caption("🎨 Light / dark theme: top-right ⋮ menu → Settings → Theme")
 
         if user:
             if st.button("Log out", use_container_width=True):

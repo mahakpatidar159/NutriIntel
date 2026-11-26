@@ -13,7 +13,6 @@ if is_authenticated():
     st.success(f"Welcome back, **{user.get('display_name') or user.get('email')}**.")
 
     st.markdown("### Your workflow")
-    cols = st.columns(5)
     steps = [
         ("🩸", "1. Blood Reports", "Submit lab values"),
         ("🎯", "2. Recommendations", "Get ranked foods"),
@@ -21,16 +20,23 @@ if is_authenticated():
         ("📅", "4. Meal Planner", "Schedule meals"),
         ("📈", "5. Progress", "Track trends"),
     ]
-    for col, (icon, title, desc) in zip(cols, steps):
-        with col:
-            st.markdown(
-                f'<div class="nutri-card" style="text-align:center;">'
-                f'<div style="font-size:1.8rem;">{icon}</div>'
-                f'<div style="font-weight:700;margin-top:4px;">{title}</div>'
-                f'<div style="font-size:0.8rem;color:var(--text-muted);margin-top:2px;">{desc}</div>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
+    # One responsive grid instead of 5 narrow columns: with the larger font,
+    # "Recommendations" no longer fits a 1/5-width column and broke mid-word,
+    # and cards had uneven heights. Grid cells stretch to equal height and
+    # wrap onto new rows on narrow screens. Inline styles on purpose —
+    # Streamlit's HTML sanitiser keeps those reliably.
+    cards = "".join(
+        f'<div class="nutri-card" style="text-align:center;margin:0;padding:16px 12px;">'
+        f'<div style="font-size:2rem;">{icon}</div>'
+        f'<div style="font-weight:700;font-size:1.15rem;margin-top:4px;">{title}</div>'
+        f'<div style="font-size:1rem;color:var(--text-muted);margin-top:2px;">{desc}</div>'
+        f'</div>'
+        for icon, title, desc in steps
+    )
+    st.markdown(
+        f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;">{cards}</div>',
+        unsafe_allow_html=True,
+    )
 
     st.divider()
     st.markdown("### Quick status")

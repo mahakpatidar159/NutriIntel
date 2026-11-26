@@ -1,201 +1,87 @@
-"""Injects the app-wide CSS theme. Call once per page render."""
+"""Injects app-wide CSS. Call once per page render.
+
+COLOURS are NOT set here any more. They live in `.streamlit/config.toml`
+as a native light theme and a native dark theme, so every Streamlit
+widget (buttons, tables, inputs, dialogs, the top bar, alerts) is drawn
+by Streamlit itself with matching foreground/background colours. The
+previous version repainted widgets by hand from a sidebar toggle; that
+fought Streamlit's own theme (which follows the browser/OS setting) and
+produced white-on-white / dark-on-dark text whenever the two disagreed.
+
+This file now only does what the native theme can't: larger type, a few
+card/pill classes, and a muted-text colour. Everything below derives its
+colour from the *current* text colour or neutral translucent greys, so it
+stays readable in both light and dark.
+"""
 import streamlit as st
 
 from config import COLORS
 
 
 def inject_theme():
-    dark = st.session_state.get("dark_mode", False)
-
-    if dark:
-        bg = COLORS["bg_dark"]
-        surface = COLORS["surface_dark"]
-        text = COLORS["text_light"]
-        border = COLORS["border_dark"]
-        muted = "#8CA0B3"
-        card_shadow = "0 1px 3px rgba(0,0,0,0.4)"
-    else:
-        bg = COLORS["bg_light"]
-        surface = COLORS["white"]
-        text = COLORS["text_dark"]
-        border = COLORS["border_light"]
-        muted = COLORS["muted"]
-        card_shadow = "0 1px 3px rgba(11,37,69,0.06)"
-
-    teal = COLORS["teal"]
-    navy = COLORS["navy"]
-
+    teal = COLORS["teal_dark"]
     st.markdown(
         f"""
         <style>
         :root {{
-            --brand-teal: {teal};
-            --brand-navy: {navy};
-            --text-muted: {muted};
+            /* 68% of whatever the text colour currently is -> readable in light and dark */
+            --text-muted: color-mix(in srgb, currentColor 78%, transparent);
+            --card-bg: rgba(127, 127, 127, 0.10);
+            --card-border: rgba(127, 127, 127, 0.38);
         }}
-        .stApp {{
-            background-color: {bg};
-            color: {text};
+
+        /* ---------- Larger, more readable type ---------- */
+        .stApp {{ line-height: 1.6; }}
+        .stApp p, .stApp li, .stApp td, .stApp th {{ font-size: 1.05rem; }}
+        /* heading text lives in a child span/div: let it inherit the heading size */
+        h1 *, h2 *, h3 *, h4 * {{ font-size: inherit !important; }}
+        h1 {{ font-size: 2.7rem !important; font-weight: 800 !important; }}
+        h2 {{ font-size: 2.1rem !important; font-weight: 700 !important; }}
+        h3 {{ font-size: 1.6rem !important; font-weight: 700 !important; }}
+        h4 {{ font-size: 1.3rem !important; font-weight: 700 !important; }}
+
+        /* captions / helper text were the smallest and faintest text in the app */
+        div[data-testid="stCaptionContainer"],
+        div[data-testid="stCaptionContainer"] * {{ font-size: 1rem !important; line-height: 1.5; opacity: 1 !important; }}
+        div[data-testid="stCaptionContainer"] {{ color: var(--text-muted) !important; }}
+
+        /* widget labels */
+        div[data-testid="stWidgetLabel"] p {{ font-size: 1.05rem !important; font-weight: 600; }}
+
+        /* inputs, selects, text areas */
+        input, textarea, div[data-baseweb="select"] * {{ font-size: 1.05rem !important; }}
+
+        /* buttons: bigger target and text; colours come from the native theme */
+        .stButton > button, div[data-testid="stFormSubmitButton"] > button {{
+            font-size: 1.05rem !important; font-weight: 600; padding: 0.55rem 1.3rem; min-height: 2.8rem;
+            border: 2px solid #0F9B8E !important;
         }}
-        section[data-testid="stSidebar"] {{
-            background-color: {navy};
-        }}
-        section[data-testid="stSidebar"] * {{
-            color: {COLORS["text_light"]} !important;
-        }}
-        section[data-testid="stSidebar"] .stButton button {{
-            background-color: {teal};
-            color: white !important;
-            border: none;
-        }}
-        h1, h2, h3, h4 {{
-            color: {navy if not dark else COLORS["text_light"]};
-            font-weight: 700;
-        }}
-        div[data-testid="stMetric"] {{
-            background: {surface};
-            border: 1px solid {border};
-            border-radius: 12px;
-            padding: 14px 16px;
-            box-shadow: {card_shadow};
-        }}
-        .stButton>button {{
-            background-color: {teal};
-            color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-            padding: 0.5rem 1.1rem;
-        }}
-        .stButton>button:hover {{
-            background-color: {COLORS["teal_dark"]};
-            color: white;
-        }}
-        /* Form submit buttons use a different testid than .stButton and
-           were falling back to Streamlit's default (dark) button skin,
-           making label text nearly invisible against it. */
-        div[data-testid="stFormSubmitButton"] button {{
-            background-color: {teal};
-            color: white !important;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-        }}
-        div[data-testid="stFormSubmitButton"] button:hover {{
-            background-color: {COLORS["teal_dark"]};
-            color: white !important;
-        }}
-        /* Native BaseWeb widgets (text/number/date inputs, textareas,
-           selects) wrap the actual <input> in one or more nested divs,
-           and it's one of THOSE wrapper divs — not the input itself —
-           that paints the background via Streamlit's own default skin.
-           Targeting only the innermost <input> left the wrapper dark
-           in light mode. Using a wildcard on every descendant inside
-           each widget's container, scoped by data-testid, reliably
-           repaints the whole thing regardless of which exact div
-           BaseWeb uses internally. */
-        div[data-testid="stTextInput"] *,
-        div[data-testid="stNumberInput"] *,
-        div[data-testid="stTextArea"] *,
-        div[data-testid="stDateInput"] *,
-        div[data-testid="stSelectbox"] *,
-        div[data-testid="stMultiSelect"] * {{
-            background-color: {surface} !important;
-            color: {text} !important;
-            border-color: {border} !important;
-        }}
-        div[data-testid="stTextInput"] input,
-        div[data-testid="stNumberInput"] input,
-        div[data-testid="stTextArea"] textarea,
-        div[data-testid="stDateInput"] input {{
-            background-color: {surface} !important;
-            color: {text} !important;
-            border: 1px solid {border} !important;
-        }}
-        /* The select dropdown menu renders in a portal appended to
-           <body>, outside stSelectbox's own container, so it needs
-           its own top-level selectors rather than being scoped under
-           stSelectbox above. */
-        div[data-baseweb="popover"] *,
-        ul[data-baseweb="menu"] *,
-        li[data-baseweb="menu-item"] {{
-            background-color: {surface} !important;
-            color: {text} !important;
-        }}
-        div[data-testid="stTextInput"] label,
-        div[data-testid="stNumberInput"] label,
-        div[data-testid="stTextArea"] label,
-        div[data-testid="stSelectbox"] label,
-        div[data-testid="stDateInput"] label,
-        div[data-testid="stCheckbox"] label,
-        div[data-testid="stRadio"] label {{
-            color: {text} !important;
-        }}
-        ::placeholder {{
-            color: {muted} !important;
-            opacity: 1;
-        }}
-        /* Tabs (e.g. Log in / Create account): both tabs now use the
-           same normal text color at all times — the teal underline
-           bar below is what indicates which one is selected, so the
-           text itself doesn't need to (and trying to dim the
-           unselected one was causing readability problems).
-           Confirmed via browser DevTools that this Streamlit version
-           renders each tab as div[data-testid="stTab"] wrapping
-           div[data-testid="stMarkdownContainer"] > p — not
-           button[data-baseweb="tab"], which doesn't exist in this
-           version's DOM at all and so never matched anything. */
-        div[data-testid="stTabs"] {{
-            background-color: {bg};
-        }}
-        div[data-testid="stTab"],
-        div[data-testid="stTab"] * {{
-            color: {text} !important;
-            background-color: transparent !important;
-        }}
-        div[data-testid="stTabs"] [data-baseweb="tab-highlight"] {{
-            background-color: {teal} !important;
-        }}
-        div[data-testid="stTabs"] [data-baseweb="tab-border"] {{
-            background-color: {border} !important;
-        }}
-        /* Only recolor the checkbox/radio/toggle LABEL text. Forcing
-           background-color on every descendant (as the earlier version
-           did) also wiped out the toggle switch's own track/thumb,
-           which needs its own colored background to render as a
-           visible switch at all — that's what made the sidebar dark
-           mode toggle disappear. */
-        div[data-testid="stCheckbox"] label p,
-        div[data-testid="stRadio"] label p {{
-            color: {text} !important;
-        }}
-        details[data-testid="stExpander"] {{
-            background-color: {surface} !important;
-            border: 1px solid {border} !important;
-            border-radius: 10px;
-        }}
-        details[data-testid="stExpander"] summary {{
-            color: {text} !important;
-        }}
+
+        /* tabs, expanders, sidebar navigation */
+        div[data-testid="stTab"] p {{ font-size: 1.1rem !important; font-weight: 600; }}
+        details summary p, details summary span {{ font-size: 1.05rem !important; font-weight: 600; }}
+        section[data-testid="stSidebar"] a span, section[data-testid="stSidebar"] a p {{ font-size: 1.05rem !important; }}
+
+        /* metrics */
+        div[data-testid="stMetricValue"] {{ font-size: 2.2rem !important; }}
+        div[data-testid="stMetricLabel"] p {{ font-size: 1rem !important; }}
+
+        /* ---------- Reusable components (theme-neutral colours) ---------- */
         .nutri-card {{
-            background: {surface};
-            border: 1px solid {border};
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
             border-radius: 14px;
             padding: 18px 20px;
             margin-bottom: 14px;
-            box-shadow: {card_shadow};
         }}
         .nutri-pill {{
-            display:inline-block;background:{COLORS["teal_light"] if not dark else "#0F2E2B"};
-            color:{teal};padding:2px 10px;border-radius:999px;font-size:0.75rem;font-weight:600;
-            margin-right:6px;
+            display: inline-block; background: {teal}; color: #FFFFFF;
+            padding: 3px 12px; border-radius: 999px; font-size: 0.85rem !important;
+            font-weight: 700; letter-spacing: 0.04em; margin-right: 6px;
         }}
         .nutri-header {{
-            padding: 1.1rem 0 0.6rem 0;
-            border-bottom: 2px solid {teal};
-            margin-bottom: 1rem;
+            padding: 1.1rem 0 0.6rem 0; border-bottom: 2px solid {teal}; margin-bottom: 1rem;
         }}
-        hr {{ border-color: {border}; }}
         </style>
         """,
         unsafe_allow_html=True,

@@ -15,7 +15,6 @@ DEFAULTS = {
     "access_token": None,
     "token_expires_at": None,  # epoch seconds — set via set_token(), not the raw expires_in duration
     "current_user": None,  # UserDTO dict: id, email, display_name, is_active, is_admin
-    "dark_mode": False,
     # --- Pipeline state ---
     "last_blood_report": None,          # BloodReportProcessingResultDTO
     "known_biomarkers": {},             # biomarker_id -> biomarker_name (accumulated from resolved entries)
