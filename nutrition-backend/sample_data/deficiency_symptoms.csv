@@ -1,0 +1,5 @@
+nutrient_name,symptom,severity,description,source
+Iron,Fatigue,mild,Common early symptom of iron deficiency,NIH-ODS
+Iron,Pale skin,moderate,Reduced hemoglobin affects skin tone,NIH-ODS
+Vitamin D,Bone pain,moderate,Impaired calcium absorption weakens bone,NIH-ODS
+Vitamin D,Muscle weakness,severe,Prolonged deficiency affecting muscle function,NIH-ODS

@@ -1,0 +1,3 @@
+nutrient_name,symptom,severity,description,source
+Iron,Nausea,mild,Common with excess supplemental iron,NIH-ODS
+Vitamin D,Hypercalcemia,severe,Excess vitamin D raises blood calcium to dangerous levels,NIH-ODS

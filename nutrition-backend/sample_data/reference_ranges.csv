@@ -1,0 +1,6 @@
+biomarker_name,gender,age_min_years,age_max_years,low_threshold,high_threshold,severely_low_threshold,unit,source
+Ferritin,female,18,45,20,250,10,ng/mL,WHO
+Ferritin,male,18,99,30,300,15,ng/mL,WHO
+Hemoglobin,female,18,99,12,16,8,g/dL,WHO
+Hemoglobin,male,18,99,13,17,9,g/dL,WHO
+Vitamin D,any,0,130,20,50,10,ng/mL,NIH-ODS

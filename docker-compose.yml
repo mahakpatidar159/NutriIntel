@@ -1,0 +1,66 @@
+# Brings up the full stack: Postgres -> nutrition-backend (FastAPI) ->
+# frontend (Streamlit). Place this file next to the `nutrition-backend/`
+# and `frontend/` directories (i.e. extract both project deliverables
+# into the same parent folder as this file) and run:
+#
+#   docker compose up --build
+#
+# Then open http://localhost:8501 for the app.
+#
+# This file is new deployment scaffolding only — it does not modify
+# either application's code or configuration defaults, it just wires
+# together the environment variables both apps already read
+# (DATABASE_URL for the backend, NUTRITION_API_BASE_URL for the
+# frontend) via their existing Settings/config.py.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nutrition_db
+    volumes:
+      - nutrition_db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./nutrition-backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/nutrition_db
+      ENVIRONMENT: development
+      DEBUG: "true"
+      # Override JWT_SECRET_KEY here (or via a .env file /
+      # `docker compose --env-file`) for anything beyond local dev —
+      # the code default is deliberately insecure, see core/config.py.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-only-insecure-secret-change-me}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Lets the Admin page's file_path fields reference host-side
+      # sample data (e.g. "sample_data/real_datasets/...") without
+      # rebuilding the image every time a new file is dropped in.
+      - ./nutrition-backend/sample_data:/app/sample_data:ro
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      NUTRITION_API_BASE_URL: http://backend:8000/api/v1
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
+
+volumes:
+  nutrition_db_data:

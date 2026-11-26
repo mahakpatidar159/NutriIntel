@@ -1,0 +1,5 @@
+food_name,alias_name,alias_type,language_code,region_code,source
+Eggplant,Aubergine,regional_name,en,GB,internal
+Eggplant,Brinjal,regional_name,en,IN,internal
+Spinach,Palak,regional_name,hi,IN,internal
+Chickpeas,Garbanzo beans,synonym,en,US,internal

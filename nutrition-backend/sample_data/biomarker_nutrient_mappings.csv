@@ -1,0 +1,4 @@
+biomarker_name,nutrient_name,direction,inference_strength,rationale,source
+Ferritin,Iron,low_indicates_deficiency,0.90,Direct measure of iron stores,ICMR-NIN
+Hemoglobin,Iron,low_indicates_deficiency,0.70,Functional marker; confounded by other anemias,ICMR-NIN
+Vitamin D,Vitamin D,bidirectional,0.95,Direct serum measure,ICMR-NIN

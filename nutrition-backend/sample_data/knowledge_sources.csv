@@ -1,0 +1,8 @@
+dataset_name,publisher,version_label,source_url,license,retrieved_date,checksum,notes
+biomarker_reference_ranges,WHO,2023 release,https://www.who.int/publications,Public Domain,2026-01-15,,WHO haematological reference intervals
+biomarker_nutrient_mapping,ICMR-NIN,2020 edition,,,2026-01-15,,Internal curation cross-referencing clinical literature
+deficiency_symptoms,NIH-ODS,2024,https://ods.od.nih.gov,Public Domain,2026-01-15,,NIH Office of Dietary Supplements fact sheets
+toxicity_symptoms,NIH-ODS,2024,https://ods.od.nih.gov,Public Domain,2026-01-15,,NIH Office of Dietary Supplements fact sheets
+food_aliases,internal,2026-Q1,,,2026-01-15,,Manually curated regional name mapping
+recommended_daily_allowances,ICMR-NIN,2020,,,,,ICMR-NIN 2020 Nutrient Requirements - A2 RDA Summary sheet
+upper_limits,ICMR-NIN,2020,,,,,ICMR-NIN 2020 Nutrient Requirements - A6 Tolerable Upper Limits sheet
