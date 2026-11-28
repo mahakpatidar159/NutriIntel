@@ -7,7 +7,6 @@ from api.client import ApiError
 from components.auth_guard import require_auth
 from config import STATUS_COLORS
 from services import progress_service
-from utils.session import current_user_id
 from utils.ui import empty_state, fmt_num, show_api_error, toast_success, trend_badge
 
 require_auth()
@@ -46,7 +45,6 @@ with tab_record:
             with st.spinner("Recording value..."):
                 try:
                     progress_service.record_progress_value(
-                        user_id=current_user_id(),
                         biomarker_id=biomarker_id.strip(),
                         value=float(value),
                         recorded_at=recorded_at.isoformat(),
@@ -71,7 +69,6 @@ with tab_trends:
         with st.spinner("Loading progress trends..."):
             try:
                 trends = progress_service.get_progress_trends(
-                    user_id=current_user_id(),
                     gender=gender,
                     age_years=int(age_years),
                     biomarker_id=biomarker_filter,

@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_recommendation_service
+from app.api.deps import get_current_user, get_recommendation_service
 from app.services.nutrition_intelligence.dto import (
     BiomarkerReading,
     FoodRecommendation,
@@ -11,7 +11,13 @@ from app.services.nutrition_intelligence.dto import (
 )
 from app.services.nutrition_intelligence.recommendation_service import NutritionRecommendationService
 
-router = APIRouter(prefix="/recommendations", tags=["Nutrition Intelligence"])
+# Stores nothing, but the request carries health context (allergies, pregnancy,
+# conditions), so it requires a login like every other user-facing route.
+router = APIRouter(
+    prefix="/recommendations",
+    tags=["Nutrition Intelligence"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class RecommendFromBiomarkersRequest(BaseModel):

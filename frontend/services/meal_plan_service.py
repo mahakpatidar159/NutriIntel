@@ -1,9 +1,9 @@
-"""Wraps POST /meal-plans, GET /meal-plans/{id}, GET /meal-plans exactly."""
+"""Wraps POST /meal-plans, GET /meal-plans/{id}, GET /meal-plans. All require login;
+the backend takes the user from the access token, so no user_id is sent."""
 from api import client
 
 
 def generate_meal_plan(
-    user_id: str,
     recommendations: list[dict],
     serving_breakdowns: list[dict],
     start_date: str,
@@ -20,7 +20,6 @@ def generate_meal_plan(
     Returns MealPlanDTO.
     """
     body = {
-        "user_id": user_id,
         "recommendations": recommendations,
         "serving_breakdowns": serving_breakdowns,
         "start_date": start_date,
@@ -37,6 +36,6 @@ def get_meal_plan(meal_plan_id: str) -> dict:
     return client.get(f"/meal-plans/{meal_plan_id}")
 
 
-def list_meal_plans(user_id: str, limit: int = 20, offset: int = 0) -> list[dict]:
-    """Returns summary list (meal_plan_id, start_date, duration_days, status)."""
-    return client.get("/meal-plans", params={"user_id": user_id, "limit": limit, "offset": offset})
+def list_meal_plans(limit: int = 20, offset: int = 0) -> list[dict]:
+    """The signed-in user's own plans (meal_plan_id, start_date, duration_days, status)."""
+    return client.get("/meal-plans", params={"limit": limit, "offset": offset})

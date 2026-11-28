@@ -2,10 +2,12 @@ import streamlit as st
 
 from components.sidebar import render_sidebar
 from components.theme import inject_theme
+from components.theme_mode import init_theme
 from utils.session import init_session_state, is_admin, is_authenticated
 
 st.set_page_config(page_title="NutriIntel", page_icon="🩺", layout="wide")
 init_session_state()
+init_theme()
 
 home_page = st.Page("pages/home.py", title="Home", icon="🏠", default=True)
 blood_reports_page = st.Page("pages/blood_reports.py", title="Blood Reports", icon="🩸")

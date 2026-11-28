@@ -27,6 +27,7 @@ from app.infrastructure.db.models.blood_report import BloodReport, BloodReportEn
 from app.services.blood_report_dto import (
     BloodReportEntryResultDTO,
     BloodReportProcessingResultDTO,
+    BloodReportSummaryDTO,
     RawBiomarkerEntryDTO,
 )
 from app.services.nutrition_intelligence.biomarker_interpreter import BiomarkerInterpreter
@@ -64,7 +65,8 @@ class BloodReportProcessingService:
             entry_models.append(self._resolve_entry(raw, readings))
 
         report = BloodReport(
-            user_id=user_id, report_date=report_date, source_label=source_label, notes=notes
+            user_id=user_id, report_date=report_date, source_label=source_label, notes=notes,
+            gender=gender, age_years=age_years,
         )
         report.entries = entry_models
         saved_report = self._blood_report_repo.add(report)
@@ -83,17 +85,51 @@ class BloodReportProcessingService:
             nutrient_signals=signals,
         )
 
+    def list_reports(self, user_id: UUID, limit: int = 50, offset: int = 0) -> list[BloodReportSummaryDTO]:
+        """The signed-in user's own report history, newest first."""
+        reports = self._blood_report_repo.list_for_user(user_id, limit=limit, offset=offset)
+        return [
+            BloodReportSummaryDTO(
+                blood_report_id=r.id,
+                report_date=r.report_date,
+                source_label=r.source_label,
+                notes=r.notes,
+                gender=r.gender,
+                age_years=r.age_years,
+                entry_count=len(r.entries),
+                resolved_count=sum(1 for e in r.entries if e.status == "resolved"),
+                created_at=r.created_at,
+            )
+            for r in reports
+        ]
+
     def get_report(
-        self, report_id: UUID, gender: str, age_years: int
+        self,
+        report_id: UUID,
+        user_id: UUID,
+        gender: str | None = None,
+        age_years: int | None = None,
     ) -> BloodReportProcessingResultDTO | None:
-        """Re-fetches a persisted report and recomputes its
-        classification/signals on demand. Classification is
-        demographic-dependent (gender/age) and, like BiomarkerService
-        elsewhere in this codebase, is never itself persisted — only
-        the raw entries and their resolution status are stored."""
+        """Re-fetches one of THIS user's persisted reports and recomputes its
+        classification/signals on demand (classification is never itself
+        persisted, only the raw entries and their resolution status).
+
+        Returns None when the report does not exist OR belongs to someone
+        else — deliberately indistinguishable, so report IDs can't be probed.
+        gender/age default to the values stored with the report; reports from
+        before migration 0008 have none, so the caller must supply them
+        (ValueError otherwise)."""
         report = self._blood_report_repo.get_by_id(report_id)
-        if report is None:
+        if report is None or report.user_id != user_id:
             return None
+
+        gender = gender or report.gender
+        age_years = age_years if age_years is not None else report.age_years
+        if gender is None or age_years is None:
+            raise ValueError(
+                "this report has no stored gender/age (it predates that feature); "
+                "supply gender and age_years"
+            )
 
         readings = [
             BiomarkerReading(biomarker_id=e.biomarker_id, value=float(e.raw_value))

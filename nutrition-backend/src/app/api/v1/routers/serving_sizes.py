@@ -1,12 +1,16 @@
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_serving_size_service
+from app.api.deps import get_current_user, get_serving_size_service
 from app.services.nutrition_intelligence.dto import FoodRecommendation, NutrientPriority
 from app.services.serving_size.dto import ServingSizeBreakdown
 from app.services.serving_size.service import ServingSizeService
 
-router = APIRouter(prefix="/serving-sizes", tags=["Serving Size Calculator"])
+router = APIRouter(
+    prefix="/serving-sizes",
+    tags=["Serving Size Calculator"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 class CalculateServingsRequest(BaseModel):

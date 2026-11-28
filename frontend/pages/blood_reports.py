@@ -7,7 +7,6 @@ from api.client import ApiError
 from components.auth_guard import require_auth
 from services import blood_report_service
 from utils.session import (
-    current_user_id,
     remember_biomarkers_from_classifications,
     remember_biomarkers_from_entries,
 )
@@ -61,7 +60,7 @@ def _render_result(result: dict):
         )
 
 
-tab_submit, tab_lookup = st.tabs(["Submit new report", "Look up existing report"])
+tab_submit, tab_history, tab_lookup = st.tabs(["Submit new report", "My reports", "Look up by ID"])
 
 with tab_submit:
     if "bio_entries" not in st.session_state:
@@ -111,7 +110,6 @@ with tab_submit:
             with st.spinner("Submitting and interpreting your blood report..."):
                 try:
                     result = blood_report_service.submit_blood_report(
-                        user_id=current_user_id(),
                         gender=gender,
                         age_years=int(age_years),
                         report_date=report_date.isoformat(),
@@ -132,7 +130,48 @@ with tab_submit:
         st.markdown("### Latest result")
         _render_result(st.session_state["last_blood_report"])
 
+with tab_history:
+    # Loaded from the database on every visit, so saved reports are always
+    # here after a refresh, restart or fresh login.
+    try:
+        history = blood_report_service.list_blood_reports()
+    except ApiError as exc:
+        show_api_error(exc, "Could not load your reports")
+        history = []
+
+    if not history:
+        empty_state("No saved reports yet", "Submit a report in the first tab and it will appear here.", "🩸")
+    else:
+        st.caption(f"{len(history)} saved report(s), newest first.")
+        for r in history:
+            c1, c2, c3, c4 = st.columns([2.5, 2, 3, 1.5])
+            saved = (r.get("created_at") or "")[:16].replace("T", " ")
+            c1.markdown(f"**{r['report_date']}**" + (f"  \n<small>saved {saved} UTC</small>" if saved else ""), unsafe_allow_html=True)
+            c2.markdown(r["source_label"] or "—")
+            c3.markdown(f"{r['resolved_count']} of {r['entry_count']} biomarkers read")
+            if c4.button("Open", key=f"open_{r['blood_report_id']}", use_container_width=True):
+                st.session_state["history_open"] = r
+
+    chosen = st.session_state.get("history_open")
+    if chosen:
+        st.divider()
+        gender_arg, age_arg = None, None
+        if chosen["gender"] is None or chosen["age_years"] is None:
+            st.info("This report was saved before gender and age were stored with reports — confirm them to classify it.")
+            g1, g2 = st.columns(2)
+            gender_arg = g1.selectbox("Gender", ["male", "female"], key="history_gender")
+            age_arg = int(g2.number_input("Age (years)", min_value=0, max_value=130, value=30, key="history_age"))
+        try:
+            opened = blood_report_service.get_blood_report(chosen["blood_report_id"], gender_arg, age_arg)
+            st.session_state["last_blood_report"] = opened
+            remember_biomarkers_from_entries(opened["entries"])
+            remember_biomarkers_from_classifications(opened["classifications"])
+            _render_result(opened)
+        except ApiError as exc:
+            show_api_error(exc, "Could not open report")
+
 with tab_lookup:
+    st.caption("Open one of your own reports by its ID. Reports saved before gender/age were stored need them below.")
     l1, l2, l3 = st.columns(3)
     report_id = l1.text_input("Blood report ID (UUID)")
     lookup_gender = l2.selectbox("Gender", ["male", "female"], key="lookup_gender")
@@ -146,7 +185,7 @@ with tab_lookup:
                 try:
                     result = blood_report_service.get_blood_report(
                         report_id.strip(), lookup_gender, int(lookup_age)
-                    )
+                    )  # explicit values win over the stored ones
                     st.session_state["last_blood_report"] = result
                     remember_biomarkers_from_entries(result["entries"])
                     remember_biomarkers_from_classifications(result["classifications"])

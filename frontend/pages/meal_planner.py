@@ -6,7 +6,6 @@ from api.client import ApiError
 from components.auth_guard import require_auth
 from config import MEAL_SLOT_LABELS, MEAL_SLOTS_ORDER
 from services import meal_plan_service
-from utils.session import current_user_id
 from utils.ui import empty_state, fmt_num, show_api_error, toast_success
 
 require_auth()
@@ -50,7 +49,6 @@ with tab_generate:
             with st.spinner("Scheduling meals across your plan..."):
                 try:
                     plan = meal_plan_service.generate_meal_plan(
-                        user_id=current_user_id(),
                         recommendations=recs,
                         serving_breakdowns=breakdowns,
                         start_date=start_date.isoformat(),
@@ -102,7 +100,7 @@ with tab_browse:
     if st.button("Refresh my plans"):
         with st.spinner("Loading your meal plans..."):
             try:
-                plans = meal_plan_service.list_meal_plans(current_user_id())
+                plans = meal_plan_service.list_meal_plans()
                 st.session_state["_meal_plan_list"] = plans
             except ApiError as exc:
                 show_api_error(exc, "Could not load meal plans")

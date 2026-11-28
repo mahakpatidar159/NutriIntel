@@ -18,7 +18,7 @@ class SqlAlchemyBloodReportRepository(BloodReportRepository):
         stmt = (
             select(BloodReport)
             .where(BloodReport.user_id == user_id)
-            .order_by(BloodReport.report_date.desc())
+            .order_by(BloodReport.report_date.desc(), BloodReport.created_at.desc())  # same-day reports: newest saved first
             .limit(limit)
             .offset(offset)
         )

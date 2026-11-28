@@ -17,7 +17,7 @@ knowledge_source_id after the fact rather than guessing ahead.
 import uuid
 from datetime import date
 
-from sqlalchemy import Date, Enum, ForeignKey, Numeric, String, Text
+from sqlalchemy import Date, Enum, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -44,6 +44,11 @@ class BloodReport(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     report_date: Mapped[date] = mapped_column(Date, nullable=False)
+    # Demographics the report was submitted with. Classification depends on them, so
+    # storing them lets a saved report be reopened without asking again. NULL for
+    # reports created before migration 0008 (callers must then supply them).
+    gender: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    age_years: Mapped[int | None] = mapped_column(Integer, nullable=True)
     source_label: Mapped[str | None] = mapped_column(String(100), nullable=True)  # e.g. lab/provider name
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 

@@ -204,21 +204,79 @@ def test_get_report_recomputes_classification_on_demand_and_is_not_persisted():
     ferritin_id = uuid.uuid4()
     ferritin = _Biomarker(ferritin_id, "Ferritin", "ng/mL")
     service, repo = _make_service([ferritin], {ferritin_id: _ReferenceRange(low=20, high=200)})
+    owner = uuid.uuid4()
 
     submitted = service.process_report(
-        user_id=uuid.uuid4(), gender="female", age_years=30, report_date=date(2026, 7, 1),
+        user_id=owner, gender="female", age_years=30, report_date=date(2026, 7, 1),
         entries=[RawBiomarkerEntryDTO(raw_biomarker_name="Ferritin", value=10, unit="ng/mL")],
     )
 
-    fetched_as_female = service.get_report(submitted.blood_report_id, gender="female", age_years=30)
-    assert fetched_as_female.classifications[0].status == "low"
-
-    # Same stored value, different demographic query -> different
-    # classification proves nothing was persisted as a fixed status.
-    fetched_with_wider_range = service.get_report(submitted.blood_report_id, gender="female", age_years=30)
-    assert fetched_with_wider_range.entries[0].raw_value == 10
+    fetched = service.get_report(submitted.blood_report_id, owner, gender="female", age_years=30)
+    assert fetched.classifications[0].status == "low"
+    assert fetched.entries[0].raw_value == 10
 
 
 def test_get_report_returns_none_for_unknown_id():
     service, repo = _make_service([])
-    assert service.get_report(uuid.uuid4(), gender="male", age_years=30) is None
+    assert service.get_report(uuid.uuid4(), uuid.uuid4(), gender="male", age_years=30) is None
+
+
+# --- ownership, history and stored demographics (added with the auth fix) ---
+
+def _submit(service, owner, value=10):
+    return service.process_report(
+        user_id=owner, gender="female", age_years=30, report_date=date(2026, 7, 1),
+        entries=[RawBiomarkerEntryDTO(raw_biomarker_name="Ferritin", value=value, unit="ng/mL")],
+    )
+
+
+def _ferritin_service():
+    ferritin_id = uuid.uuid4()
+    return _make_service([_Biomarker(ferritin_id, "Ferritin", "ng/mL")],
+                         {ferritin_id: _ReferenceRange(low=20, high=200)})
+
+
+def test_a_user_cannot_read_another_users_report():
+    service, _ = _ferritin_service()
+    alice, mallory = uuid.uuid4(), uuid.uuid4()
+    report = _submit(service, alice)
+
+    assert service.get_report(report.blood_report_id, alice) is not None
+    # indistinguishable from "does not exist" so IDs can't be probed
+    assert service.get_report(report.blood_report_id, mallory) is None
+
+
+def test_list_reports_returns_only_the_callers_reports_with_counts():
+    service, _ = _ferritin_service()
+    alice, bob = uuid.uuid4(), uuid.uuid4()
+    _submit(service, alice)
+    _submit(service, alice)
+    _submit(service, bob)
+
+    mine = service.list_reports(alice)
+    assert len(mine) == 2
+    assert all(r.entry_count == 1 and r.resolved_count == 1 for r in mine)
+    assert len(service.list_reports(bob)) == 1
+    assert service.list_reports(uuid.uuid4()) == []
+
+
+def test_get_report_uses_stored_demographics_when_none_supplied():
+    service, _ = _ferritin_service()
+    owner = uuid.uuid4()
+    report = _submit(service, owner)
+    fetched = service.get_report(report.blood_report_id, owner)  # no gender/age given
+    assert fetched.classifications[0].status == "low"
+    assert service.list_reports(owner)[0].gender == "female"
+    assert service.list_reports(owner)[0].age_years == 30
+
+
+def test_get_report_without_stored_demographics_requires_them():
+    service, repo = _ferritin_service()
+    owner = uuid.uuid4()
+    report = _submit(service, owner)
+    stored = repo._by_id[report.blood_report_id]
+    stored.gender, stored.age_years = None, None  # a pre-migration-0008 report
+
+    with pytest.raises(ValueError, match="no stored gender/age"):
+        service.get_report(report.blood_report_id, owner)
+    assert service.get_report(report.blood_report_id, owner, "female", 30) is not None

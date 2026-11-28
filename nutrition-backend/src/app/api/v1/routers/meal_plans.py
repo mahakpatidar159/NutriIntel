@@ -10,7 +10,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_meal_plan_repository, get_meal_planner_service
+from app.api.deps import get_current_user, get_meal_plan_repository, get_meal_planner_service
+from app.services.auth.dto import UserDTO
 from app.domain.repositories.meal_plan_repository import MealPlanRepository
 from app.services.meal_planner.dto import MealPlanDTO
 from app.services.meal_planner.meal_planner_service import MealPlannerService
@@ -21,7 +22,8 @@ router = APIRouter(prefix="/meal-plans", tags=["Meal Plans"])
 
 
 class GenerateMealPlanRequest(BaseModel):
-    user_id: UUID
+    # No user_id: the owner is always the authenticated user (a leftover
+    # `user_id` from an old client is ignored, never trusted).
     recommendations: list[FoodRecommendation] = Field(
         min_length=1,
         description="Output of POST /recommendations/from-biomarkers or /from-priorities — passed through as-is.",
@@ -45,6 +47,7 @@ class GenerateMealPlanRequest(BaseModel):
 @router.post("", response_model=MealPlanDTO)
 def generate_meal_plan(
     body: GenerateMealPlanRequest,
+    current_user: UserDTO = Depends(get_current_user),
     service: MealPlannerService = Depends(get_meal_planner_service),
 ):
     """
@@ -55,7 +58,7 @@ def generate_meal_plan(
     meal_planner_service.py's module docstring for why).
     """
     return service.generate_meal_plan(
-        user_id=body.user_id,
+        user_id=current_user.id,
         recommendations=body.recommendations,
         serving_breakdowns=body.serving_breakdowns,
         start_date=body.start_date,
@@ -67,6 +70,7 @@ def generate_meal_plan(
 @router.get("/{meal_plan_id}")
 def get_meal_plan(
     meal_plan_id: UUID,
+    current_user: UserDTO = Depends(get_current_user),
     repo: MealPlanRepository = Depends(get_meal_plan_repository),
 ):
     """
@@ -80,7 +84,8 @@ def get_meal_plan(
     from the generation response itself.
     """
     meal_plan = repo.get_by_id(meal_plan_id)
-    if meal_plan is None:
+    # someone else's plan is reported exactly like a missing one (no ID probing)
+    if meal_plan is None or meal_plan.user_id != current_user.id:
         raise HTTPException(status_code=404, detail=f"Meal plan {meal_plan_id} not found")
     return {
         "meal_plan_id": meal_plan.id,
@@ -102,12 +107,13 @@ def get_meal_plan(
 
 @router.get("")
 def list_meal_plans(
-    user_id: UUID,
     limit: int = 20,
     offset: int = 0,
+    current_user: UserDTO = Depends(get_current_user),
     repo: MealPlanRepository = Depends(get_meal_plan_repository),
 ):
-    plans = repo.list_for_user(user_id, limit=limit, offset=offset)
+    """The signed-in user's own plans only."""
+    plans = repo.list_for_user(current_user.id, limit=limit, offset=offset)
     return [
         {
             "meal_plan_id": p.id,

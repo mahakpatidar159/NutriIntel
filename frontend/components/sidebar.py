@@ -1,6 +1,7 @@
 import streamlit as st
 
 from config import APP_NAME, APP_TAGLINE
+from components.theme_mode import theme_toggle
 from utils.session import logout
 
 
@@ -18,13 +19,9 @@ def render_sidebar():
                 st.markdown('<span class="nutri-pill">ADMIN</span>', unsafe_allow_html=True)
             st.divider()
 
-        st.caption("🎨 Light / dark theme: top-right ⋮ menu → Settings → Theme")
+        theme_toggle()
 
         if user:
             if st.button("Log out", use_container_width=True):
                 logout()
                 st.rerun()
-
-        st.divider()
-        st.caption("Backend-driven workflow:")
-        st.caption("Blood Reports → Recommendations → Serving Sizes → Meal Planner → Progress")

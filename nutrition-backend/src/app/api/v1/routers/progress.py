@@ -13,7 +13,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_progress_tracking_service
+from app.api.deps import get_current_user, get_progress_tracking_service
+from app.services.auth.dto import UserDTO
 from app.services.progress_tracking.dto import BiomarkerTrendDTO, ProgressRecordDTO
 from app.services.progress_tracking.service import (
     InvalidProgressValueError,
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/progress", tags=["Progress Tracking"])
 
 
 class RecordProgressValueRequest(BaseModel):
-    user_id: UUID
+    # No user_id: the owner is always the authenticated user.
     biomarker_id: UUID
     value: float = Field(description="Reported value, in the biomarker catalog's unit.")
     recorded_at: date
@@ -34,6 +35,7 @@ class RecordProgressValueRequest(BaseModel):
 @router.post("", response_model=ProgressRecordDTO)
 def record_progress_value(
     body: RecordProgressValueRequest,
+    current_user: UserDTO = Depends(get_current_user),
     service: ProgressTrackingService = Depends(get_progress_tracking_service),
 ):
     """
@@ -50,7 +52,7 @@ def record_progress_value(
     """
     try:
         return service.record_value(
-            user_id=body.user_id,
+            user_id=current_user.id,
             biomarker_id=body.biomarker_id,
             value=body.value,
             recorded_at=body.recorded_at,
@@ -61,20 +63,36 @@ def record_progress_value(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@router.get("/trends", response_model=list[BiomarkerTrendDTO])
+def get_my_progress_trends(
+    gender: str = Query(pattern="^(male|female)$"),
+    age_years: int = Query(ge=0, le=130),
+    biomarker_id: UUID | None = Query(default=None, description="Narrow to a single biomarker."),
+    current_user: UserDTO = Depends(get_current_user),
+    service: ProgressTrackingService = Depends(get_progress_tracking_service),
+):
+    """
+    The signed-in user's own trends. gender/age_years are required query
+    params for the same reason as elsewhere — classification is
+    demographic-dependent and is computed fresh here, never persisted.
+    Returns one entry per biomarker the user has recorded values for (or a
+    single entry if `biomarker_id` is given), each with its full point
+    history and a computed `trend_direction` — see service.py.
+    """
+    return service.get_trends(current_user.id, gender=gender, age_years=age_years, biomarker_id=biomarker_id)
+
+
 @router.get("/{user_id}/trends", response_model=list[BiomarkerTrendDTO])
 def get_progress_trends(
     user_id: UUID,
     gender: str = Query(pattern="^(male|female)$"),
     age_years: int = Query(ge=0, le=130),
     biomarker_id: UUID | None = Query(default=None, description="Narrow to a single biomarker."),
+    current_user: UserDTO = Depends(get_current_user),
     service: ProgressTrackingService = Depends(get_progress_tracking_service),
 ):
-    """
-    gender/age_years are required query params for the same reason as
-    `GET /blood-reports/{id}` — classification is demographic-dependent
-    and is computed fresh here, never persisted. Returns one entry per
-    biomarker the user has recorded values for (or a single entry if
-    `biomarker_id` is given), each with its full point history and a
-    computed `trend_direction` — see service.py for how that's derived.
-    """
+    """Kept for existing clients; prefer `GET /progress/trends`. Only your own
+    user_id is accepted — anyone else's is a 404, exactly like an unknown user."""
+    if user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="not found")
     return service.get_trends(user_id, gender=gender, age_years=age_years, biomarker_id=biomarker_id)
