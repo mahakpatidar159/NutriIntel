@@ -25,9 +25,10 @@ class RecommendFromBiomarkersRequest(BaseModel):
     gender: str = Field(pattern="^(male|female)$")
     age_years: int = Field(ge=0, le=130)
     candidate_food_ids: list[UUID] = Field(
-        description="Foods to rank. Populated upstream by a search/category "
-        "query against the Foods API — the ranking engine scores a "
-        "supplied candidate set rather than scanning the whole catalog."
+        default_factory=list,
+        description="Optional. Foods to rank. Leave empty and the engine chooses meal foods "
+        "rich in the nutrients you need (spices/sugars excluded); your diet type and allergens "
+        "are applied either way.",
     )
     context: UserNutritionContext | None = Field(
         default=None,
@@ -60,7 +61,7 @@ def recommend_from_biomarkers(
 
 class RecommendWithPrioritiesRequest(BaseModel):
     context: UserNutritionContext
-    candidate_food_ids: list[UUID]
+    candidate_food_ids: list[UUID] = Field(default_factory=list, description="Optional; empty = choose for me.")
     top_n: int = Field(default=20, le=100)
 
 

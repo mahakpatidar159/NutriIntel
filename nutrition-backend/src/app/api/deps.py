@@ -29,6 +29,8 @@ from app.infrastructure.db.repositories.biomarker_nutrient_mapping_repository_im
 )
 from app.infrastructure.db.repositories.dietary_tag_repository_impl import SqlAlchemyDietaryTagRepository
 from app.infrastructure.db.repositories.food_nutrient_lookup_impl import SqlAlchemyFoodNutrientLookup
+from app.services.nutrition_intelligence.auto_candidates import AutoCandidateSelector
+from app.services.report_extraction_service import ReportExtractionService
 from app.infrastructure.db.repositories.interaction_repository_impl import SqlAlchemyInteractionRepository
 from app.infrastructure.db.repositories.nutrient_knowledge_repository_impl import (
     SqlAlchemyBioavailabilityRepository,
@@ -63,6 +65,7 @@ from app.infrastructure.db.repositories.knowledge_registry_repository_impl impor
     SqlAlchemyKnowledgeSourceRepository,
 )
 from app.infrastructure.db.repositories.serving_size_repository_impl import SqlAlchemyServingSizeRepository
+from app.infrastructure.ingestion.dietary_tags.seeder import DietaryTagSeeder
 from app.infrastructure.ingestion.reference_data.importers import (
     BiomarkerCatalogImporter,
     BiomarkerNutrientMappingImporter,
@@ -154,6 +157,7 @@ def get_recommendation_service(
         bioavailability_repo=SqlAlchemyBioavailabilityRepository(db),
         interaction_repo=SqlAlchemyInteractionRepository(db),
         upper_limit_repo=SqlAlchemyUpperLimitRepository(db),
+        auto_candidate_selector=AutoCandidateSelector(SqlAlchemyFoodNutrientLookup(db)),
     )
 
 
@@ -180,6 +184,14 @@ def get_import_batch_repository(
     db: Session = Depends(get_db),
 ) -> Generator[SqlAlchemyKnowledgeImportBatchRepository, None, None]:
     yield SqlAlchemyKnowledgeImportBatchRepository(db)
+
+
+def get_dietary_tag_seeder(db: Session = Depends(get_db)) -> Generator[DietaryTagSeeder, None, None]:
+    yield DietaryTagSeeder(db)
+
+
+def get_report_extraction_service(db: Session = Depends(get_db)) -> Generator[ReportExtractionService, None, None]:
+    yield ReportExtractionService(SqlAlchemyBiomarkerRepository(db))
 
 
 def get_reference_range_importer(db: Session = Depends(get_db)) -> Generator[ReferenceRangeImporter, None, None]:

@@ -47,3 +47,11 @@ def get_blood_report(report_id: str, gender: str | None = None, age_years: int |
     if age_years is not None:
         params["age_years"] = age_years
     return client.get(f"/blood-reports/{report_id}", params=params or None)
+
+
+def extract_from_file(filename: str, data: bytes, content_type: str | None = None) -> dict:
+    """Uploads a lab report (PDF/PNG/JPG) and returns CANDIDATE rows to review — nothing is saved.
+    ReportExtractionResultDTO: method, pages, entries[{raw_biomarker_name, suggested_biomarker,
+    value, unit, expected_unit, unit_mismatch, reference_text, qualifier, source_line}],
+    recognised_count, notes."""
+    return client.post_file("/blood-reports/extract", field="file", filename=filename, data=data, content_type=content_type)

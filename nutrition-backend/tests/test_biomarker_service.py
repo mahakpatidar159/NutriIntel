@@ -90,3 +90,8 @@ def test_classify_without_reference_range_raises(service, repo):
     repo._range = None
     with pytest.raises(ReferenceRangeNotFoundError):
         service.classify_value(repo.biomarker_id, 50, "female", 30)
+
+
+def test_list_biomarkers_returns_the_catalog(service, repo):
+    listed = service.list_biomarkers()
+    assert [(b.id, b.name, b.unit) for b in listed] == [(repo.biomarker_id, "Serum Ferritin", "ng/mL")]

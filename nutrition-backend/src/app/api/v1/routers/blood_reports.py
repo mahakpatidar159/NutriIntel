@@ -1,10 +1,17 @@
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
-from app.api.deps import get_blood_report_service, get_current_user
+from app.api.deps import get_blood_report_service, get_current_user, get_report_extraction_service
+from app.infrastructure.ingestion.report_extraction.text_extractor import (
+    MAX_UPLOAD_BYTES,
+    EmptyDocumentError,
+    OcrUnavailableError,
+    UnsupportedFileError,
+)
+from app.services.report_extraction_service import ReportExtractionResultDTO, ReportExtractionService
 from app.services.auth.dto import UserDTO
 from app.services.blood_report_dto import (
     BloodReportProcessingResultDTO,
@@ -53,6 +60,31 @@ def submit_blood_report(
         source_label=body.source_label,
         notes=body.notes,
     )
+
+
+@router.post("/extract", response_model=ReportExtractionResultDTO)
+def extract_values_from_report_file(
+    file: UploadFile = File(..., description="A lab report: PDF, PNG or JPG, up to 10 MB."),
+    current_user: UserDTO = Depends(get_current_user),
+    service: ReportExtractionService = Depends(get_report_extraction_service),
+):
+    """
+    Reads test values out of an uploaded lab report and returns them as CANDIDATES.
+    Nothing is saved: the client shows them for review/correction and then submits the
+    confirmed values through POST /blood-reports. The file is processed in memory only —
+    never written to disk and never sent to a third party.
+    """
+    content = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"File is larger than {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
+    try:
+        return service.extract(content, file.filename or "")
+    except UnsupportedFileError as exc:
+        raise HTTPException(status_code=415, detail=str(exc))
+    except OcrUnavailableError as exc:
+        raise HTTPException(status_code=501, detail=str(exc))
+    except EmptyDocumentError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
 
 @router.get("", response_model=list[BloodReportSummaryDTO])

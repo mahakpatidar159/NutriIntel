@@ -1,13 +1,14 @@
-"""Wraps POST /biomarkers/{id}/classify and POST /biomarker-interpretation exactly.
+"""Wraps GET /biomarkers (the catalog), POST /biomarkers/{id}/classify and POST /biomarker-interpretation.
 
-Note (documented in the backend audit): there is no endpoint to list
-or search the biomarker catalog, so a biomarker_id can only be
-obtained from a prior blood-report submission's resolved entries
-(BloodReportEntryResultDTO.biomarker_id) or classification results —
-never browsed cold. The frontend relies on session state accumulated
-from blood report submissions for this.
-"""
+GET /biomarkers was added later: before it existed a biomarker_id could only be learned from
+a blood report opened in the current browser session, so the Progress page was empty after
+every refresh or restart."""
 from api import client
+
+
+def list_biomarkers() -> list[dict]:
+    """The biomarker catalog: [{id, name, unit, panel, description}]."""
+    return client.get("/biomarkers")
 
 
 def classify_biomarker(biomarker_id: str, value: float, gender: str, age_years: int) -> dict:

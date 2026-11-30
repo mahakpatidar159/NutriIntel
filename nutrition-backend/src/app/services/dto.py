@@ -42,6 +42,16 @@ class NutrientDTO(BaseModel):
     description: str | None
 
 
+class BiomarkerDTO(BaseModel):
+    """One entry of the biomarker catalog (public reference data)."""
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    name: str
+    unit: str
+    panel: str | None = None
+    description: str | None = None
+
+
 class BiomarkerClassificationDTO(BaseModel):
     """Result of comparing one reported value to its reference range.
     `status` is computed, never hardcoded."""

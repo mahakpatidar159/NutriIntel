@@ -8,11 +8,14 @@ ingestion endpoints. Gated behind `require_admin` (Phase 8) at the
 router level, so every endpoint here requires a valid access token
 from an `is_admin` user.
 """
+from dataclasses import asdict
+
 from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel
 
 from app.api.deps import (
     get_biomarker_catalog_importer,
+    get_dietary_tag_seeder,
     get_import_batch_repository,
     get_biomarker_nutrient_mapping_importer,
     get_deficiency_symptom_importer,
@@ -35,6 +38,7 @@ from app.infrastructure.db.repositories.knowledge_registry_repository_impl impor
     SqlAlchemyKnowledgeImportBatchRepository,
 )
 from app.infrastructure.ingestion.ifct.importer import IfctImporter
+from app.infrastructure.ingestion.dietary_tags.seeder import DietaryTagSeeder
 from app.infrastructure.ingestion.job_runner import run_import_job
 from app.infrastructure.ingestion.loader import RepositoryBackedLoader
 from app.infrastructure.ingestion.reference_data.food_interaction_source_importer import (
@@ -271,6 +275,17 @@ def import_food_aliases_wide(
     language/regional-name columns)."""
     background_tasks.add_task(run_import_job, importer, body.file_path, 1000, body.version_label, **_sheet_kwargs(body))
     return {"status": "accepted", "dataset": "food_aliases", "file_path": body.file_path}
+
+
+@router.post("/dietary-tags/derive")
+def derive_dietary_tags(seeder: DietaryTagSeeder = Depends(get_dietary_tag_seeder)):
+    """Tags every food with the dietary/allergen tags the safety filters need
+    (vegetarian/eggetarian/vegan violations and 10 allergens), derived by
+    transparent category + name rules — see infrastructure/ingestion/
+    dietary_tags/rules.py for the rules and their LIMITATIONS. Run AFTER the
+    IFCT foods import. Synchronous and idempotent (re-running changes
+    nothing), so it returns its counts directly instead of 'accepted'."""
+    return asdict(seeder.run())
 
 
 @router.get("/batches")

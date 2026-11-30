@@ -16,8 +16,8 @@ require_auth()
 
 st.markdown('<div class="nutri-header"><h1>🩸 Blood Reports</h1></div>', unsafe_allow_html=True)
 st.caption(
-    "Submit named biomarker readings (not a raw lab file — document/OCR parsing isn't "
-    "supported by the backend). Results feed directly into Recommendations."
+    "Upload a lab report (PDF or photo) or type the values in. You always review the values before they are "
+    "saved, and the results feed directly into Recommendations."
 )
 
 
@@ -60,7 +60,104 @@ def _render_result(result: dict):
         )
 
 
-tab_submit, tab_history, tab_lookup = st.tabs(["Submit new report", "My reports", "Look up by ID"])
+tab_upload, tab_submit, tab_history, tab_lookup = st.tabs(["Upload report", "Type values", "My reports", "Look up by ID"])
+
+with tab_upload:
+    st.caption(
+        "Upload a lab report (PDF, PNG or JPG). The values are read on the server and the file is **not stored**. "
+        "You review and correct every value before anything is saved."
+    )
+    uploaded = st.file_uploader("Lab report", type=["pdf", "png", "jpg", "jpeg"], key="report_upload")
+    if uploaded is not None and st.button("Read values from this file", type="primary"):
+        with st.spinner("Reading your report (photos and scans take a few seconds)..."):
+            try:
+                st.session_state["extracted_report"] = blood_report_service.extract_from_file(
+                    uploaded.name, uploaded.getvalue(), uploaded.type
+                )
+                st.session_state["extracted_filename"] = uploaded.name
+                st.session_state["extract_nonce"] = st.session_state.get("extract_nonce", 0) + 1
+                st.session_state.pop("upload_saved", None)
+            except ApiError as exc:
+                st.session_state.pop("extracted_report", None)
+                show_api_error(exc, "Could not read the file")
+
+    extracted = st.session_state.get("extracted_report")
+    if extracted:
+        for note in extracted["notes"]:
+            st.warning(note)
+        n_rows = len(extracted["entries"])
+        st.success(f"Found {n_rows} result line(s); {extracted['recognised_count']} recognised as tracked biomarkers.")
+        if n_rows:
+            rows = []
+            for e in extracted["entries"]:
+                if e["suggested_biomarker"] is None:
+                    status = "not in catalog yet"
+                elif e["unit_mismatch"]:
+                    status = f"unit differs (expected {e['expected_unit']})"
+                else:
+                    status = "tracked"
+                rows.append({
+                    "Use": e["suggested_biomarker"] is not None,
+                    "Biomarker": e["suggested_biomarker"] or e["raw_biomarker_name"],
+                    "Value": e["value"],
+                    "Unit": e["unit"] or "",
+                    "Status": status,
+                    "Printed as": e["raw_biomarker_name"],
+                    "Report's range": e["reference_text"] or "",
+                })
+            st.markdown("##### Check the values")
+            st.caption("Correct anything that was misread. Untick rows you do not want to save. "
+                       "Only tracked biomarkers can be classified; others are saved but not interpreted.")
+            reviewed = st.data_editor(
+                pd.DataFrame(rows), hide_index=True, use_container_width=True,
+                disabled=["Status", "Printed as", "Report's range"],
+                column_config={
+                    "Use": st.column_config.CheckboxColumn("Save?"),
+                    "Biomarker": st.column_config.TextColumn("Biomarker", required=True),
+                    "Value": st.column_config.NumberColumn("Value", required=True, format="%.2f"),
+                    "Unit": st.column_config.TextColumn("Unit"),
+                },
+                key=f"extract_editor_{st.session_state.get('extract_nonce', 0)}",
+            )
+            u1, u2, u3 = st.columns(3)
+            up_gender = u1.selectbox("Gender", ["male", "female"], key="up_gender", index=["male", "female"].index(
+                st.session_state["demographics"].get("gender", "female")))
+            up_age = u2.number_input("Age (years)", min_value=0, max_value=130, key="up_age",
+                                     value=st.session_state["demographics"].get("age_years", 30))
+            up_date = u3.date_input("Report date", value=date.today(), key="up_date")
+
+            if st.button("Confirm and save report", type="primary"):
+                chosen = reviewed[reviewed["Use"] & reviewed["Biomarker"].astype(str).str.strip().ne("")]
+                if chosen.empty:
+                    st.error("Tick at least one row to save.")
+                else:
+                    entries = []
+                    for _, row in chosen.iterrows():
+                        entry = {"raw_biomarker_name": str(row["Biomarker"]).strip(), "value": float(row["Value"])}
+                        if str(row["Unit"]).strip():
+                            entry["unit"] = str(row["Unit"]).strip()
+                        entries.append(entry)
+                    with st.spinner("Saving and interpreting your blood report..."):
+                        try:
+                            result = blood_report_service.submit_blood_report(
+                                gender=up_gender, age_years=int(up_age), report_date=up_date.isoformat(),
+                                entries=entries,
+                                source_label=st.session_state.get("extracted_filename"),
+                                notes="Imported from an uploaded file; values reviewed by the user.",
+                            )
+                            st.session_state["last_blood_report"] = result
+                            st.session_state["demographics"] = {"gender": up_gender, "age_years": int(up_age)}
+                            remember_biomarkers_from_entries(result["entries"])
+                            remember_biomarkers_from_classifications(result["classifications"])
+                            st.session_state["upload_saved"] = True
+                            toast_success("Blood report saved.")
+                        except ApiError as exc:
+                            show_api_error(exc, "Could not save the report")
+
+    if st.session_state.get("upload_saved") and st.session_state.get("last_blood_report"):
+        st.divider()
+        st.markdown("### Saved report")
+        _render_result(st.session_state["last_blood_report"])
 
 with tab_submit:
     if "bio_entries" not in st.session_state:

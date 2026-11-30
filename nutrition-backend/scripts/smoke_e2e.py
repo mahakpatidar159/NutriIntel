@@ -32,6 +32,7 @@ STEPS = [
     ("nutrient catalog", "nutrient-catalog/import", {"file_path": str(MASTER), "sheet_name": "nutrients"}),
     ("knowledge sources", "sources/import", {"file_path": str(SD / "knowledge_sources.csv")}),
     ("IFCT foods", "ifct-foods/import", {"file_path": str(MASTER), "sheet_name": "Master Database"}),
+    ("dietary tags (safety filters)", "dietary-tags/derive", {}),
     ("biomarker catalog", "biomarker-catalog/import", {"file_path": str(SD / "biomarker_catalog.csv")}),
     ("reference ranges", "reference-ranges/import", {"file_path": str(SD / "reference_ranges.csv")}),
     ("biomarker->nutrient mappings", "biomarker-nutrient-mappings/import",
@@ -46,7 +47,7 @@ STEPS = [
 REQUIRED_TABLES = [
     "nutrients", "foods", "food_nutrients", "blood_biomarkers", "reference_ranges",
     "biomarker_nutrient_mappings", "recommended_daily_allowances", "upper_limits",
-    "nutrient_deficiency_symptoms", "nutrient_excess_symptoms",
+    "nutrient_deficiency_symptoms", "nutrient_excess_symptoms", "dietary_tags", "food_dietary_tags",
 ]
 # Known/documented gaps — reported but not failing the run
 OPTIONAL_TABLES = ["nutrient_interactions", "drug_food_interactions", "food_aliases", "serving_sizes"]

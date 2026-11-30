@@ -11,8 +11,8 @@ require_auth()
 
 st.markdown('<div class="nutri-header"><h1>🎯 Recommendations</h1></div>', unsafe_allow_html=True)
 st.caption(
-    "Ranks a candidate set of foods against your nutrient priorities — safety filters "
-    "(allergens, pregnancy, medical, upper limits) are always applied and never bypassed."
+    "Ranks foods against your nutrient priorities. Diet-type, allergen and upper-limit filters are applied "
+    "to every result (pregnancy and medical-condition filters need data that is not loaded yet)."
 )
 
 # ---------------------------------------------------------------------
@@ -20,8 +20,11 @@ st.caption(
 # the backend has no "list all foods" endpoint, so candidates must be
 # built via keyword search).
 # ---------------------------------------------------------------------
-st.markdown("### Step 1 — Build your candidate food list")
-st.caption("The ranking engine only scores foods you add here (search requires 2+ characters).")
+st.markdown("### Step 1 (optional) — Choose foods to rank")
+st.caption(
+    "Skip this step and we will choose meal foods rich in the nutrients you need, respecting your diet type and "
+    "allergies. Or search (2+ characters) and add foods to rank only those."
+)
 
 search_col, btn_col = st.columns([4, 1])
 query = search_col.text_input("Search foods", placeholder="e.g. spinach, lentils, almonds", label_visibility="collapsed")
@@ -80,14 +83,32 @@ gender = d1.selectbox("Gender", ["male", "female"], index=["male", "female"].ind
 age_years = d2.number_input("Age (years)", min_value=0, max_value=130, value=demographics.get("age_years", 30))
 top_n = d3.number_input("How many results?", min_value=1, max_value=100, value=20)
 
-with st.expander("Optional context overrides (allergies, pregnancy, restrictions, preferences)"):
+diet_labels = {
+    "vegetarian": "Vegetarian (no meat, fish or egg)",
+    "eggetarian": "Eggetarian (no meat or fish; egg is OK)",
+    "vegan": "Vegan (no animal products)",
+}
+lifestyle_restrictions = st.multiselect(
+    "Diet type", options=list(diet_labels), format_func=diet_labels.get,
+    help="Foods that break the chosen diet are excluded. Jain and religious-certification filters are not available yet.",
+)
+allergen_tags = st.multiselect(
+    "Allergens to avoid",
+    options=["fish", "shellfish", "egg", "milk", "peanut", "tree_nut", "sesame", "soy", "gluten", "mustard"],
+    format_func=lambda a: a.replace("_", " ").title(),
+    help="Foods tagged with these allergens are excluded. Tags are derived by rule from the IFCT data and "
+    "ignore cross-contact / 'may contain traces'.",
+)
+
+with st.expander("More options (pregnancy, medical conditions, preferred / disliked foods)"):
     e1, e2 = st.columns(2)
     is_pregnant = e1.checkbox("Pregnant")
     is_lactating = e2.checkbox("Lactating")
-    allergen_tags = st.text_input("Allergens (comma-separated)", placeholder="peanut, shellfish")
-    religious_restrictions = st.text_input("Religious restrictions (comma-separated)", placeholder="halal, kosher")
-    lifestyle_restrictions = st.text_input("Lifestyle restrictions (comma-separated)", placeholder="vegan, vegetarian")
-    medical_conditions_ctx = st.text_input("Medical conditions / dietary tags (comma-separated)", placeholder="ckd, diabetes")
+    st.warning(
+        "Pregnancy, lactation and medical-condition filters need clinical data that is not loaded yet, "
+        "so they do **not** exclude any foods right now. Please check those with a doctor or dietitian."
+    )
+    medical_conditions_ctx = st.text_input("Medical conditions (comma-separated, no effect yet)", placeholder="ckd, diabetes")
     preferred_food_ids = st.multiselect(
         "Preferred foods (from your candidates)",
         options=st.session_state["candidate_food_ids"],
@@ -107,9 +128,8 @@ def _build_context(extra_priorities=None) -> dict:
         "is_pregnant": is_pregnant,
         "is_lactating": is_lactating,
         "medical_conditions": [s.strip() for s in medical_conditions_ctx.split(",") if s.strip()],
-        "allergen_tags": [s.strip() for s in allergen_tags.split(",") if s.strip()],
-        "religious_restrictions": [s.strip() for s in religious_restrictions.split(",") if s.strip()],
-        "lifestyle_restrictions": [s.strip() for s in lifestyle_restrictions.split(",") if s.strip()],
+        "allergen_tags": list(allergen_tags),
+        "lifestyle_restrictions": list(lifestyle_restrictions),
         "disliked_food_ids": disliked_food_ids,
         "preferred_food_ids": preferred_food_ids,
     }
@@ -166,7 +186,7 @@ if mode == "From my blood report (recommended)":
         )
         st.dataframe(preview_df, use_container_width=True, hide_index=True)
 
-        if st.button("Get recommendations from biomarkers", type="primary", disabled=not st.session_state["candidate_food_ids"]):
+        if st.button("Get recommendations from biomarkers", type="primary"):
             with st.spinner("Ranking foods against your nutrient signals..."):
                 try:
                     recs = recommendation_service.recommend_from_biomarkers(
@@ -182,8 +202,6 @@ if mode == "From my blood report (recommended)":
                     toast_success(f"Got {len(recs)} recommendations.")
                 except ApiError as exc:
                     show_api_error(exc, "Recommendation failed")
-        if not st.session_state["candidate_food_ids"]:
-            st.warning("Add at least one candidate food in Step 1 first.")
 
 else:
     st.markdown("**Manual nutrient priorities**")
@@ -225,7 +243,7 @@ else:
             st.session_state["manual_priorities"] = []
             st.rerun()
 
-    can_submit = bool(st.session_state["manual_priorities"]) and bool(st.session_state["candidate_food_ids"])
+    can_submit = bool(st.session_state["manual_priorities"])  # the food list is optional
     if st.button("Get recommendations from priorities", type="primary", disabled=not can_submit):
         with st.spinner("Ranking foods against your priorities..."):
             try:
@@ -241,7 +259,7 @@ else:
             except ApiError as exc:
                 show_api_error(exc, "Recommendation failed")
     if not can_submit:
-        st.caption("Add at least one nutrient priority and one candidate food to continue.")
+        st.caption("Add at least one nutrient priority to continue (choosing foods is optional).")
 
 st.divider()
 st.markdown("### Results")

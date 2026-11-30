@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from app.domain.repositories.reference_data_repository import BiomarkerRepository
-from app.services.dto import BiomarkerClassificationDTO
+from app.services.dto import BiomarkerClassificationDTO, BiomarkerDTO
 
 
 class BiomarkerNotFoundError(Exception):
@@ -23,6 +23,11 @@ class BiomarkerService:
 
     def __init__(self, biomarker_repo: BiomarkerRepository) -> None:
         self._biomarker_repo = biomarker_repo
+
+    def list_biomarkers(self) -> list[BiomarkerDTO]:
+        """The whole biomarker catalog, by name. Lets a client offer a pick-list
+        instead of making people paste biomarker UUIDs."""
+        return [BiomarkerDTO.model_validate(b) for b in self._biomarker_repo.list_all()]
 
     def classify_value(
         self, biomarker_id: UUID, value: float, gender: str, age_years: int

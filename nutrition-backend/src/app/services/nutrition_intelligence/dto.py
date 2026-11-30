@@ -13,7 +13,7 @@ Data shapes used across the Nutrition Intelligence Layer. Two kinds:
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -120,6 +120,10 @@ class NutrientPriority(BaseModel):
     weight: float = 1.0  # relative importance, e.g. from signal strength
 
 
+def _normalise_names(values: list[str]) -> list[str]:
+    return [str(v).strip().lower().replace(" ", "_").replace("-", "_") for v in values]
+
+
 class UserNutritionContext(BaseModel):
     """
     Everything the Food Ranking Engine needs about the person, passed
@@ -135,6 +139,28 @@ class UserNutritionContext(BaseModel):
     allergen_tags: list[str] = Field(default_factory=list)        # e.g. ["peanut", "shellfish"]
     religious_restrictions: list[str] = Field(default_factory=list)  # e.g. ["halal", "kosher"]
     lifestyle_restrictions: list[str] = Field(default_factory=list)  # e.g. ["vegan"]
+
+    @field_validator("allergen_tags", mode="before")
+    @classmethod
+    def _check_allergens(cls, v):
+        from app.infrastructure.ingestion.dietary_tags.rules import SUPPORTED_ALLERGENS
+        names = _normalise_names(v or [])
+        unknown = [n for n in names if n not in SUPPORTED_ALLERGENS]
+        if unknown:
+            # An unsupported name would silently filter nothing — i.e. look safe
+            # while not being safe — so refuse it loudly instead.
+            raise ValueError(f"unsupported allergen(s) {unknown}; supported: {list(SUPPORTED_ALLERGENS)}")
+        return names
+
+    @field_validator("lifestyle_restrictions", mode="before")
+    @classmethod
+    def _check_lifestyle(cls, v):
+        from app.infrastructure.ingestion.dietary_tags.rules import SUPPORTED_LIFESTYLE_RESTRICTIONS
+        names = _normalise_names(v or [])
+        unknown = [n for n in names if n not in SUPPORTED_LIFESTYLE_RESTRICTIONS]
+        if unknown:
+            raise ValueError(f"unsupported lifestyle restriction(s) {unknown}; supported: {list(SUPPORTED_LIFESTYLE_RESTRICTIONS)}")
+        return names
     disliked_food_ids: list[UUID] = Field(default_factory=list)
     preferred_food_ids: list[UUID] = Field(default_factory=list)
     nutrient_priorities: list[NutrientPriority] = Field(default_factory=list)

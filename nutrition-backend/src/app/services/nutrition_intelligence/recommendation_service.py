@@ -20,6 +20,7 @@ from uuid import UUID
 from app.domain.repositories.interaction_repository import InteractionRepository
 from app.domain.repositories.nutrient_knowledge_repository import BioavailabilityRepository
 from app.domain.repositories.reference_data_repository import UpperLimitRepository
+from app.services.nutrition_intelligence.auto_candidates import AutoCandidateSelector
 from app.services.nutrition_intelligence.biomarker_interpreter import BiomarkerInterpreter
 from app.services.nutrition_intelligence.candidate_assembler import CandidateAssembler
 from app.services.nutrition_intelligence.confidence import ConfidenceScorer
@@ -49,6 +50,7 @@ class NutritionRecommendationService:
         bioavailability_repo: BioavailabilityRepository,
         interaction_repo: InteractionRepository,
         upper_limit_repo: UpperLimitRepository,
+        auto_candidate_selector: AutoCandidateSelector | None = None,
     ) -> None:
         self._interpreter = biomarker_interpreter
         self._signal_mapper = nutrient_signal_mapper
@@ -59,6 +61,7 @@ class NutritionRecommendationService:
         self._bioavailability_repo = bioavailability_repo
         self._interaction_repo = interaction_repo
         self._upper_limit_repo = upper_limit_repo
+        self._auto_candidate_selector = auto_candidate_selector
 
     def recommend_from_biomarkers(
         self,
@@ -104,6 +107,9 @@ class NutritionRecommendationService:
         if isinstance(signals_by_nutrient, list):
             signals_by_nutrient = {s.nutrient_id: s for s in signals_by_nutrient}
 
+        if not candidate_food_ids and self._auto_candidate_selector is not None:
+            # no foods supplied -> choose meal foods rich in the nutrients this person needs
+            candidate_food_ids = self._auto_candidate_selector.select(context.nutrient_priorities)
         candidates = self._candidate_assembler.assemble_by_ids(candidate_food_ids)
 
         nutrient_ids = [p.nutrient_id for p in context.nutrient_priorities]

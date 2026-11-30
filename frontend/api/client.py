@@ -65,7 +65,8 @@ def _extract_detail(response: requests.Response) -> str:
 
 
 def _request(method: str, path: str, *, params: dict | None = None,
-             json_body: Any = None, auth: bool = True) -> Any:
+             json_body: Any = None, auth: bool = True, files: dict | None = None,
+             timeout: float | None = None) -> Any:
     url = f"{API_BASE_URL}{path}"
     headers = {"Accept": "application/json"}
     if auth:
@@ -77,8 +78,9 @@ def _request(method: str, path: str, *, params: dict | None = None,
             url,
             params=params,
             json=json_body,
+            files=files,
             headers=headers,
-            timeout=REQUEST_TIMEOUT_SECONDS,
+            timeout=timeout or REQUEST_TIMEOUT_SECONDS,
         )
     except requests.exceptions.ConnectTimeout as exc:
         raise ApiError(
@@ -110,3 +112,9 @@ def get(path: str, *, params: dict | None = None, auth: bool = True) -> Any:
 
 def post(path: str, *, json_body: Any = None, params: dict | None = None, auth: bool = True) -> Any:
     return _request("POST", path, json_body=json_body, params=params, auth=auth)
+
+
+def post_file(path: str, *, field: str, filename: str, data: bytes, content_type: str | None = None,
+              timeout: float = 120) -> Any:
+    """Multipart upload of one file. A longer timeout than normal calls: scans and photos are OCR'd on the server."""
+    return _request("POST", path, files={field: (filename, data, content_type or "application/octet-stream")}, timeout=timeout)

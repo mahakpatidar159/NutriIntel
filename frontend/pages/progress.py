@@ -6,7 +6,7 @@ import streamlit as st
 from api.client import ApiError
 from components.auth_guard import require_auth
 from config import STATUS_COLORS
-from services import progress_service
+from services import biomarker_service, progress_service
 from utils.ui import empty_state, fmt_num, show_api_error, toast_success, trend_badge
 
 require_auth()
@@ -14,16 +14,23 @@ require_auth()
 st.markdown('<div class="nutri-header"><h1>📈 Progress Tracking</h1></div>', unsafe_allow_html=True)
 st.caption("Record biomarker values over time and watch trends — classification is always computed fresh, never stored.")
 
+
+
+def _biomarker_options() -> dict:
+    """Catalog from the backend (always available) merged with anything learned this session."""
+    try:
+        catalog = {b["id"]: f"{b['name']} ({b['unit']})" for b in biomarker_service.list_biomarkers()}
+    except ApiError:
+        catalog = {}
+    return {**st.session_state.get("known_biomarkers", {}), **catalog}
+
+
 tab_record, tab_trends = st.tabs(["Record a value", "View trends"])
 
 with tab_record:
-    known = st.session_state.get("known_biomarkers", {})
+    known = _biomarker_options()
     if not known:
-        st.warning(
-            "No biomarkers known yet — submit a blood report first so the app learns which "
-            "biomarker IDs exist (the backend has no biomarker catalog listing endpoint), or "
-            "enter a biomarker ID manually below."
-        )
+        st.warning("The biomarker list could not be loaded — you can still enter a biomarker ID manually below.")
 
     use_manual = st.checkbox("Enter biomarker ID manually", value=not bool(known))
 
@@ -58,7 +65,7 @@ with tab_trends:
     d1, d2, d3 = st.columns(3)
     gender = d1.selectbox("Gender", ["male", "female"], index=["male", "female"].index(demographics.get("gender", "female")))
     age_years = d2.number_input("Age (years)", min_value=0, max_value=130, value=demographics.get("age_years", 30))
-    known = st.session_state.get("known_biomarkers", {})
+    known = _biomarker_options()
     biomarker_filter = d3.selectbox(
         "Narrow to biomarker (optional)",
         options=[None] + list(known.keys()),
